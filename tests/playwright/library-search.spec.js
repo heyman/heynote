@@ -51,6 +51,21 @@ test.describe("library search", () => {
         await expect(page.locator(".search-container")).toBeVisible()
     })
 
+    test("refreshes deleted matches and their jump positions after autosave", async ({ page }) => {
+        await page.locator(".search-container input.search-query").fill("needle")
+        await expect(page.locator(".result-summary")).toContainText("3 results in 2 buffers")
+        await page.evaluate(() => {
+            const view = window._heynote_editor.view
+            const line = view.state.doc.lineAt(view.state.doc.toString().indexOf("first needle"))
+            view.dispatch({ changes: { from: line.from, to: line.to + 1 } })
+        })
+
+        await expect(page.locator(".result-summary")).toContainText("2 results in 2 buffers")
+        await expect(page.locator(".result-container .match", { hasText: "first needle" })).toHaveCount(0)
+        await page.locator(".result-container .match", { hasText: "second needle" }).click()
+        await new HeynotePage(page).expectSelectionContent("needle")
+    })
+
     test("shows grouped results, counts, highlighting, and preview context", async ({ page }) => {
         await page.locator(".search-container input.search-query").fill("needle")
 
