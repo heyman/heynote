@@ -70,6 +70,16 @@ const lightTheme = EditorView.theme({
     ".cm-taskmarker-toggle input[type=checkbox]": {
         accentColor: "#1f8deb",
     },
+
+    "&.cm-focused .cm-vimCursorLayer .cm-fat-cursor": {
+        backgroundColor: "#266e49",
+    },
+    "&.cm-focused .cm-vimCursorLayer .cm-fat-cursor:not([style*='transparent'])": {
+        color: "#ffffff !important",
+    },
+    "&:not(.cm-focused) .cm-vimCursorLayer .cm-fat-cursor": {
+        outline: "1px solid #266e49",
+    },
 })
 
 const highlightStyle = HighlightStyle.define([
