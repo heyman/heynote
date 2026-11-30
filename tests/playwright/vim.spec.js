@@ -62,3 +62,18 @@ test("keys in Normal mode run Vim commands instead of typing", async ({ page }) 
 
     expect(await heynotePage.getBlockContent(0)).toBe("ello \nsecond line")
 })
+
+test("keys outside the allowlist do nothing in Normal mode", async ({ page }) => {
+    // Backspace is Vim's h: it must move the cursor, not fall through to Heynote and delete the space
+    await vimInput(page, ["J", "~", "S", "Shift+Semicolon", "g", "u", "w", "Backspace"])
+
+    expect(await heynotePage.getBlockContent(0)).toBe("hello world\nsecond line")
+    await expect(page.locator(".cm-vim-panel")).toBeHidden()
+})
+
+test("Heynote's Ctrl shortcuts work in Normal mode on Windows and Linux", async ({ page }) => {
+    test.skip(heynotePage.isMac, "Heynote's shortcuts use Cmd on Mac")
+    await page.locator("body").press("Control+a")
+    await expect(modeIndicator(page)).toHaveText("VISUAL")
+    await heynotePage.expectSelectionContent("hello world\nsecond line")
+})
