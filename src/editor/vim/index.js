@@ -3,6 +3,8 @@ import { EditorView, ViewPlugin, runScopeHandlers } from "@codemirror/view"
 import { vim, getCM, Vim } from "@replit/codemirror-vim"
 
 import { useHeynoteStore } from "../../stores/heynote-store.js"
+import { getActiveNoteBlock } from "../block/block.js"
+import { blockHidingView, repeatOnlyTypedText } from "./block-view.js"
 
 
 const UNMAPPED_KEYS = [
@@ -48,6 +50,18 @@ const heynoteShortcutsOnUnmappedKeys = Prec.highest(EditorView.domEventHandlers(
     },
 }))
 
+Vim.defineAction("openLineAboveInBlock", function (cm, actionArgs, vim) {
+    const { line } = cm.getCursor()
+    const onFirstLineOfBlock = getActiveNoteBlock(cm.cm6.state).content.from === cm.indexFromPos({ line, ch: 0 })
+    // codemirror-vim opens the line at the end of the line above, which here would be in another block
+    if (!onFirstLineOfBlock) return this.newLineAndEnterInsertMode(cm, actionArgs, vim)
+    vim.insertMode = true
+    cm.replaceRange("\n", { line, ch: 0 })
+    cm.setCursor(line, 0)
+    this.enterInsertMode(cm, { repeat: actionArgs.repeat }, vim)
+})
+Vim.mapCommand("O", "action", "openLineAboveInBlock", { after: false }, { context: "normal", isEdit: true, interlaceInsertRepeat: true })
+
 
 function vimModeReporter(editor) {
     return ViewPlugin.define((view) => {
@@ -70,6 +84,13 @@ function vimModeReporter(editor) {
     })
 }
 
+const hideBlocks = ViewPlugin.define((view) => {
+    const cm = getCM(view)
+    cm.cm6 = blockHidingView(view)
+    repeatOnlyTypedText(cm)
+    return {}
+})
+
 export function vimExtensions(editor) {
-    return [heynoteShortcutsOnUnmappedKeys, vim(), vimModeReporter(editor)]
+    return [heynoteShortcutsOnUnmappedKeys, vim(), hideBlocks, vimModeReporter(editor)]
 }
