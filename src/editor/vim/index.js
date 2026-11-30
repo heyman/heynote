@@ -4,7 +4,7 @@ import { vim, getCM, Vim } from "@replit/codemirror-vim"
 
 import { useHeynoteStore } from "../../stores/heynote-store.js"
 import { getActiveNoteBlock } from "../block/block.js"
-import { blockHidingView, repeatOnlyTypedText } from "./block-view.js"
+import { blockHidingView, keepBlocksInRegisters, repeatOnlyTypedText } from "./block-view.js"
 
 
 const UNMAPPED_KEYS = [
@@ -61,6 +61,8 @@ Vim.defineAction("openLineAboveInBlock", function (cm, actionArgs, vim) {
     this.enterInsertMode(cm, { repeat: actionArgs.repeat }, vim)
 })
 Vim.mapCommand("O", "action", "openLineAboveInBlock", { after: false }, { context: "normal", isEdit: true, interlaceInsertRepeat: true })
+
+keepBlocksInRegisters(Vim.getRegisterController())
 
 
 function vimModeReporter(editor) {

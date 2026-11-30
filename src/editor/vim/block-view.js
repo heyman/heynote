@@ -52,6 +52,31 @@ function visibleText(state, from, to) {
     return text
 }
 
+// codemirror-vim passes a register only the text, and always reads that text from the buffer just before
+let lastRead = null
+
+function withDelimiters(text) {
+    if (!lastRead?.visible.startsWith(text)) return text
+    const { state, from } = lastRead
+    let pos = from, visibleLeft = text.length
+    for (const range of layoutOf(state).hiddenRanges) {
+        if (range.to <= pos) continue
+        if (range.from - pos >= visibleLeft) break
+        visibleLeft -= range.from - pos
+        pos = range.to
+    }
+    return state.sliceDoc(from, pos + visibleLeft)
+}
+
+export function keepBlocksInRegisters(controller) {
+    const pushText = controller.pushText.bind(controller)
+    controller.pushText = (name, operator, text, ...rest) => pushText(name, operator, withDelimiters(text), ...rest)
+    // Visual p in codemirror-vim sets the unnamed register without pushText
+    const register = controller.unnamedRegister
+    const setText = register.setText.bind(register)
+    register.setText = (text, ...rest) => setText(withDelimiters(text), ...rest)
+}
+
 function withoutLeadingDelimiter(lines) {
     return delimiterRegexWithoutNewline.test(lines[1]) ? lines.slice(2) : lines
 }
@@ -87,7 +112,8 @@ function deleteLinesKeepingDelimiter(state, { from, to }, delimiter) {
 function replacesLineByLine(state, { from, to, insert }) {
     const doc = docView(state)
     const lines = insert.split("\n")
-    return lines.length === doc.lineAt(to).number - doc.lineAt(from).number + 1
+    const insertsBlocks = lines.some(line => delimiterRegexWithoutNewline.test(line))
+    return !insertsBlocks && lines.length === doc.lineAt(to).number - doc.lineAt(from).number + 1
 }
 
 function replaceEachLine(state, { from, to, insert }) {
@@ -147,7 +173,11 @@ function stateView(state) {
     return new Proxy(state, {
         get(target, key) {
             if (key === "doc") return docView(state)
-            if (key === "sliceDoc") return (from, to) => visibleText(state, from, to)
+            if (key === "sliceDoc") return (from, to) => {
+                const visible = visibleText(state, from, to)
+                lastRead = { state, from, visible }
+                return visible
+            }
             return forward(target, key)
         },
     })

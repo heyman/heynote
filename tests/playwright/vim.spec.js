@@ -176,3 +176,27 @@ test("O on a block's first line opens the line inside that block", async ({ page
 
     expect(await heynotePage.getBlockContent(1)).toBe("new\nprint(1)\nprint(2)")
 })
+
+test("yj across blocks then p recreates the python block", async ({ page }) => {
+    await setNote(BLOCKS, BLOCKS.indexOf("second line"))
+    await vimInput(page, ["y", "j", "p"])
+
+    expect(await heynotePage.getContent()).toBe("\n∞∞∞text\nhello world\nsecond line\nsecond line\n∞∞∞python\nprint(1)\n∞∞∞python\nprint(1)\nprint(2)")
+})
+
+test("a yank inside one block pastes plain lines after a cross-block yank of text it contains", async ({ page }) => {
+    await setNote("\n∞∞∞text\nhello\n∞∞∞python\nworld\n∞∞∞text\nsay hello\nworld peace\nend", 9)
+    await vimInput(page, ["y", "j", "j", "j", "y", "j", "G", "p"])
+
+    expect(await heynotePage.getContent()).toBe("\n∞∞∞text\nhello\n∞∞∞python\nworld\n∞∞∞text\nsay hello\nworld peace\nend\nsay hello\nworld peace")
+})
+
+test("Visual p of a cross-block linewise register leaves the cursor on the last pasted line", async ({ page }) => {
+    await setNote("\n∞∞∞text\nhello world\na\n∞∞∞python\nb\n∞∞∞text\nc\nd", 21)
+    await vimInput(page, ["y", "2", "j", "g", "g", "v", "e", "p"])
+
+    // Without blocks, codemirror-vim puts "\na\nb\nc\n" over "hello" and the cursor at the start of the pasted "c"
+    const doc = await heynotePage.getContent()
+    expect(doc).toBe("\n∞∞∞text\n\na\n∞∞∞python\nb\n∞∞∞text\nc\n world\na\n∞∞∞python\nb\n∞∞∞text\nc\nd")
+    expect(await heynotePage.getCursorPosition()).toBe(doc.indexOf("c\n world"))
+})
