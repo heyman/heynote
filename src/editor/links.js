@@ -10,7 +10,7 @@ const linkMatcher = new MatchDecorator({
     decoration: match => {
         return Decoration.mark({
             class: "heynote-link",
-            attributes: {title: `${modChar} + Click to open link`},
+            attributes: {title: `${modChar} + Click to open link`, "data-url": match[0]},
         })
     },
 })
@@ -28,10 +28,10 @@ export const links = ViewPlugin.fromClass(class {
     decorations: instance => instance.links,
     eventHandlers: {
         click: (e, view) => {
-            let target = e.target
-            if (target.closest(".heynote-link")?.classList.contains("heynote-link") && e[eventKeyModAttribute]) {
+            const target = e.target.closest(".heynote-link")
+            if (target && e[eventKeyModAttribute]) {
                 let linkEl = document.createElement("a")
-                linkEl.href = target.textContent
+                linkEl.href = target.dataset.url
                 linkEl.target = "_blank"
                 linkEl.click()
                 linkEl.remove()
