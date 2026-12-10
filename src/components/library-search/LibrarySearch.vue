@@ -47,7 +47,7 @@
                 this.search()
             },
             bufferContentSaveId() {
-                this.search()
+                this.searchStore.refresh()
             },
             librarySearchFocusRequestId() {
                 this.focusInput()

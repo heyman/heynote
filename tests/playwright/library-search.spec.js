@@ -54,16 +54,65 @@ test.describe("library search", () => {
     test("refreshes deleted matches and their jump positions after autosave", async ({ page }) => {
         await page.locator(".search-container input.search-query").fill("needle")
         await expect(page.locator(".result-summary")).toContainText("3 results in 2 buffers")
+        const projectResult = page.locator(".result-container", { hasText: "Project Note" })
+        await projectResult.locator(".buffer").click()
+        const secondMatch = page.locator(".result-container .match", { hasText: "second needle" })
+        await secondMatch.click()
+        await expect(secondMatch).toHaveClass(/selected/)
         await page.evaluate(() => {
             const view = window._heynote_editor.view
             const line = view.state.doc.lineAt(view.state.doc.toString().indexOf("first needle"))
-            view.dispatch({ changes: { from: line.from, to: line.to + 1 } })
+            view.dispatch({
+                changes: { from: line.from, to: line.to + 1 },
+                selection: { anchor: line.from },
+            })
         })
 
         await expect(page.locator(".result-summary")).toContainText("2 results in 2 buffers")
         await expect(page.locator(".result-container .match", { hasText: "first needle" })).toHaveCount(0)
-        await page.locator(".result-container .match", { hasText: "second needle" }).click()
+        await expect(projectResult.locator(".match")).toHaveCount(0)
+        await expect(secondMatch).toHaveClass(/selected/)
+        await expect(page.locator(".results")).toBeFocused()
+        await page.locator(".results").press("Enter")
         await new HeynotePage(page).expectSelectionContent("needle")
+    })
+
+    test("keeps results visible and coalesces saves during a refresh", async ({ page }) => {
+        const input = page.locator(".search-container input.search-query")
+        await input.fill("needle")
+        await expect(page.locator(".result-summary")).toContainText("3 results in 2 buffers")
+
+        await page.evaluate(async () => {
+            const mainProcess = window.heynote.mainProcess
+            const invoke = mainProcess.invoke.bind(mainProcess)
+            window.pendingSearches = []
+            mainProcess.invoke = (event, ...args) => {
+                if (event === "library-search:start") {
+                    window.pendingSearches.push(() => invoke(event, ...args))
+                    return
+                }
+                return invoke(event, ...args)
+            }
+
+            const editor = window._heynote_editor
+            for (const text of ["\nnew needle match", " from", " autosave"]) {
+                editor.view.dispatch({ changes: { from: editor.view.state.doc.length, insert: text } })
+                await editor.save()
+            }
+        })
+
+        const pendingSearchCount = () => page.evaluate(() => window.pendingSearches.length)
+        await expect.poll(pendingSearchCount).toBe(1)
+        await expect(page.locator(".result-summary")).toContainText("3 results in 2 buffers")
+        await page.evaluate(() => window.pendingSearches.shift()())
+        await expect.poll(pendingSearchCount).toBe(1)
+        await expect(page.locator(".result-summary")).toContainText("4 results in 2 buffers")
+
+        await input.fill("")
+        await expect(page.locator(".result-container")).toHaveCount(0)
+        await page.evaluate(() => window.pendingSearches.shift()())
+        await expect(page.locator(".result-container")).toHaveCount(0)
+        await expect.poll(pendingSearchCount).toBe(0)
     })
 
     test("shows grouped results, counts, highlighting, and preview context", async ({ page }) => {
