@@ -46,6 +46,9 @@
                 this.persistLibrarySearchSettings()
                 this.search()
             },
+            bufferContentSaveId() {
+                this.searchStore.refresh()
+            },
             librarySearchFocusRequestId() {
                 this.focusInput()
             },
@@ -59,6 +62,7 @@
             ]),
             ...mapState(useHeynoteStore, [
                 "librarySearchFocusRequestId",
+                "bufferContentSaveId",
             ]),
             ...mapWritableState(useSearchStore, [
                 "caseSensitive",
