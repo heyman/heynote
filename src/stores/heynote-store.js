@@ -57,6 +57,7 @@ export const useHeynoteStore = defineStore("heynote", {
         isFullscreen: false,
         isFocused: true,
         systemLocale: navigator.language,
+        vimModes: {},
     }),
 
     actions: {
@@ -73,6 +74,14 @@ export const useHeynoteStore = defineStore("heynote", {
                 return
             }
             this.currentEditor.focus()
+        },
+
+        setVimMode(path, mode, subMode) {
+            if (mode) {
+                this.vimModes[path] = { mode, subMode }
+            } else {
+                delete this.vimModes[path]
+            }
         },
 
         setLeftPanelVisible(visible, persist = true) {

@@ -5,6 +5,7 @@ import { keyName } from "w3c-keyname"
 
 
 import { HEYNOTE_COMMANDS } from "./commands.js"
+import { vimExtensions } from "./vim/index.js"
 
 
 const cmd = (key, command, scope) => ({key, command, scope})
@@ -228,6 +229,7 @@ function getCombinedKeymapSpec(keymapName, userKeymap) {
 
 export function getKeymapExtensions(editor, keymap, keyBindings) {
     return [
+        keymap === "vim" ? vimExtensions(editor) : [],
         keymapFromSpec(getCombinedKeymapSpec(keymap, keyBindings), editor)
     ]
 }

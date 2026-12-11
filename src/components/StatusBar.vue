@@ -41,6 +41,8 @@
                 "currentLanguageAuto",
                 "currentCreatedTime",
                 "systemLocale",
+                "currentBufferPath",
+                "vimModes",
             ]),
             ...mapState(useSettingsStore, [
                 "spellcheckEnabled",
@@ -64,6 +66,15 @@
 
             cmdKey() {
                 return window.heynote.platform.isMac ? "⌘" : "Ctrl"
+            },
+
+            vimMode() {
+                return this.vimModes[this.currentBufferPath]?.mode
+            },
+
+            vimModeLabel() {
+                const subMode = this.vimModes[this.currentBufferPath]?.subMode
+                return subMode === "linewise" ? "V-LINE" : this.vimMode?.toUpperCase()
             },
 
             formatBlockTitle() {
@@ -112,6 +123,13 @@
             :title="getTooltip('Toggle Sidebar', 'toggleLeftPanel')"
         >
             <span class="icon icon-format"></span>
+        </div>
+        <div
+            v-if="vimModeLabel"
+            class="status-block vim-mode"
+            :class="'vim-mode-' + vimMode"
+        >
+            {{ vimModeLabel }}
         </div>
         <div class="status-block line-number">
             Ln <span class="num">{{ currentCursorLine?.line }}</span>
@@ -233,6 +251,24 @@
                 color: rgba(255, 255, 255, 0.55)
                 .num
                     color: rgba(255, 255, 255, 0.75)
+        .vim-mode
+            font-weight: 600
+            letter-spacing: 0.04em
+            color: #ffffff
+            &.vim-mode-normal
+                background-color: #245e41
+            &.vim-mode-insert
+                background-color: #1c5d8c
+            &.vim-mode-visual
+                background-color: #8c5200
+            +dark-mode
+                color: rgba(255, 255, 255, 0.95)
+                &.vim-mode-normal
+                    background-color: rgba(255, 255, 255, 0.14)
+                &.vim-mode-insert
+                    background-color: rgba(60, 145, 95, 0.55)
+                &.vim-mode-visual
+                    background-color: rgba(175, 118, 25, 0.55)
         .lang .auto
             color: rgba(255, 255, 255, 0.7)
             +dark-mode
