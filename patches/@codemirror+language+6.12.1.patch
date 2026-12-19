@@ -1,0 +1,76 @@
+diff --git a/node_modules/@codemirror/language/dist/index.cjs b/node_modules/@codemirror/language/dist/index.cjs
+index a8af133..9ff10d9 100644
+--- a/node_modules/@codemirror/language/dist/index.cjs
++++ b/node_modules/@codemirror/language/dist/index.cjs
+@@ -526,6 +526,7 @@ class LanguageState {
+     context) {
+         this.context = context;
+         this.tree = context.tree;
++        this.treeLen = context.treeLen;
+     }
+     apply(tr) {
+         if (!tr.docChanged && this.tree == this.context.tree)
+@@ -1762,20 +1763,19 @@ class TreeHighlighter {
+         this.markCache = Object.create(null);
+         this.tree = syntaxTree(view.state);
+         this.decorations = this.buildDeco(view, getHighlighters(view.state));
+-        this.decoratedTo = view.viewport.to;
+     }
+     update(update) {
+-        let tree = syntaxTree(update.state), highlighters = getHighlighters(update.state);
++        let parse = update.state.field(Language.state, false);
++        let tree = parse ? parse.tree : common.Tree.empty, highlighters = getHighlighters(update.state);
+         let styleChange = highlighters != getHighlighters(update.startState);
+-        let { viewport } = update.view, decoratedToMapped = update.changes.mapPos(this.decoratedTo, 1);
+-        if (tree.length < viewport.to && !styleChange && tree.type == this.tree.type && decoratedToMapped >= viewport.to) {
++        // A mixed tree can extend past the portion its nested parsers have finished.
++        // Preserve existing marks even if the viewport moves while parsing catches up.
++        if (parse && parse.treeLen < update.view.viewport.to && !styleChange && tree.type == this.tree.type) {
+             this.decorations = this.decorations.map(update.changes);
+-            this.decoratedTo = decoratedToMapped;
+         }
+         else if (tree != this.tree || update.viewportChanged || styleChange) {
+             this.tree = tree;
+             this.decorations = this.buildDeco(update.view, highlighters);
+-            this.decoratedTo = viewport.to;
+         }
+     }
+     buildDeco(view$1, highlighters) {
+diff --git a/node_modules/@codemirror/language/dist/index.js b/node_modules/@codemirror/language/dist/index.js
+index 912da9c..68ff3dc 100644
+--- a/node_modules/@codemirror/language/dist/index.js
++++ b/node_modules/@codemirror/language/dist/index.js
+@@ -524,6 +524,7 @@ class LanguageState {
+     context) {
+         this.context = context;
+         this.tree = context.tree;
++        this.treeLen = context.treeLen;
+     }
+     apply(tr) {
+         if (!tr.docChanged && this.tree == this.context.tree)
+@@ -1760,20 +1761,19 @@ class TreeHighlighter {
+         this.markCache = Object.create(null);
+         this.tree = syntaxTree(view.state);
+         this.decorations = this.buildDeco(view, getHighlighters(view.state));
+-        this.decoratedTo = view.viewport.to;
+     }
+     update(update) {
+-        let tree = syntaxTree(update.state), highlighters = getHighlighters(update.state);
++        let parse = update.state.field(Language.state, false);
++        let tree = parse ? parse.tree : Tree.empty, highlighters = getHighlighters(update.state);
+         let styleChange = highlighters != getHighlighters(update.startState);
+-        let { viewport } = update.view, decoratedToMapped = update.changes.mapPos(this.decoratedTo, 1);
+-        if (tree.length < viewport.to && !styleChange && tree.type == this.tree.type && decoratedToMapped >= viewport.to) {
++        // A mixed tree can extend past the portion its nested parsers have finished.
++        // Preserve existing marks even if the viewport moves while parsing catches up.
++        if (parse && parse.treeLen < update.view.viewport.to && !styleChange && tree.type == this.tree.type) {
+             this.decorations = this.decorations.map(update.changes);
+-            this.decoratedTo = decoratedToMapped;
+         }
+         else if (tree != this.tree || update.viewportChanged || styleChange) {
+             this.tree = tree;
+             this.decorations = this.buildDeco(update.view, highlighters);
+-            this.decoratedTo = viewport.to;
+         }
+     }
+     buildDeco(view, highlighters) {

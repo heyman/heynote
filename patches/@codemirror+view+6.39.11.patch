@@ -1,8 +1,32 @@
+diff --git a/node_modules/@codemirror/view/dist/index.cjs b/node_modules/@codemirror/view/dist/index.cjs
+index f4747c0..6aa258d 100644
+--- a/node_modules/@codemirror/view/dist/index.cjs
++++ b/node_modules/@codemirror/view/dist/index.cjs
+@@ -5208,8 +5208,7 @@ class HeightOracle {
+     }
+     refresh(whiteSpace, lineHeight, charWidth, textHeight, lineLength, knownHeights) {
+         let lineWrapping = wrappingWhiteSpace.indexOf(whiteSpace) > -1;
+-        let changed = Math.abs(lineHeight - this.lineHeight) > 0.3 || this.lineWrapping != lineWrapping ||
+-            Math.abs(charWidth - this.charWidth) > 0.1;
++        let changed = Math.abs(lineHeight - this.lineHeight) > 0.3 || this.lineWrapping != lineWrapping;
+         this.lineWrapping = lineWrapping;
+         this.lineHeight = lineHeight;
+         this.charWidth = charWidth;
 diff --git a/node_modules/@codemirror/view/dist/index.js b/node_modules/@codemirror/view/dist/index.js
-index 9d78d57..9b397ff 100644
+index 9d78d57..fdf7a21 100644
 --- a/node_modules/@codemirror/view/dist/index.js
 +++ b/node_modules/@codemirror/view/dist/index.js
-@@ -8944,7 +8944,7 @@ function runHandlers(map, event, view, scope) {
+@@ -5204,8 +5204,7 @@ class HeightOracle {
+     }
+     refresh(whiteSpace, lineHeight, charWidth, textHeight, lineLength, knownHeights) {
+         let lineWrapping = wrappingWhiteSpace.indexOf(whiteSpace) > -1;
+-        let changed = Math.abs(lineHeight - this.lineHeight) > 0.3 || this.lineWrapping != lineWrapping ||
+-            Math.abs(charWidth - this.charWidth) > 0.1;
++        let changed = Math.abs(lineHeight - this.lineHeight) > 0.3 || this.lineWrapping != lineWrapping;
+         this.lineWrapping = lineWrapping;
+         this.lineHeight = lineHeight;
+         this.charWidth = charWidth;
+@@ -8944,7 +8943,7 @@ function runHandlers(map, event, view, scope) {
              // Ctrl-Alt may be used for AltGr on Windows
              !(browser.windows && event.ctrlKey && event.altKey) &&
              // Alt-combinations on macOS tend to be typed characters
