@@ -1,6 +1,6 @@
 import fs from "fs"
 import os from "node:os"
-import { join, basename } from "path"
+import { join } from "path"
 
 import * as jetpack from "fs-jetpack";
 import { app, ipcMain, dialog } from "electron"
@@ -195,7 +195,8 @@ export class FileLibrary {
                 async (eventType, changedPath) => {
                     //console.log("File changed", eventType, changedPath)
                     for (const [path, buffer] of Object.entries(this.files)) {
-                        if (changedPath === basename(path)) {
+                        // both are relative to the library directory
+                        if (changedPath === path) {
                             const content = await buffer.loadIfChanged()
                             if (content !== null) {
                                 this.win.webContents.send("buffer:change", path, content)

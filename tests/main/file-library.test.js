@@ -162,6 +162,31 @@ describe("FileLibrary", () => {
         expect(await buffer.loadIfChanged()).toBe("second")
     })
 
+    it("reloads a buffer that is changed on disk, also in a directory", async () => {
+        const { FileLibrary } = await loadFileLibrary()
+        const send = vi.fn()
+        library = new FileLibrary(tmpDir, { webContents: { send }, on: vi.fn(), off: vi.fn() })
+        const nested = path.join("work", "projects", "note.txt")
+        await library.create("note.txt", "root")
+        await library.create(nested, "nested")
+        await library.load("note.txt")
+        await library.load(nested)
+
+        // hand the watcher's callback the paths that fs.watch() reports
+        const watch = vi.spyOn(fs, "watch").mockReturnValue({ close: vi.fn() })
+        library.setupWatcher()
+        const onChange = watch.mock.calls[0][2]
+        watch.mockRestore()
+
+        fs.writeFileSync(path.join(tmpDir, nested), "nested changed")
+        await onChange("change", nested)
+        expect(send.mock.calls).toEqual([["buffer:change", nested, "nested changed"]])
+
+        fs.writeFileSync(path.join(tmpDir, "note.txt"), "root changed")
+        await onChange("change", "note.txt")
+        expect(send.mock.calls.slice(1)).toEqual([["buffer:change", "note.txt", "root changed"]])
+    })
+
     it("removes unreferenced images older than a day when references exist", async () => {
         const { FileLibrary } = await loadFileLibrary()
         const imagesDir = path.join(tmpDir, ".images")
