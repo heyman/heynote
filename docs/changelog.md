@@ -6,6 +6,7 @@ Here are the most notable changes in each release. For a more detailed list of c
 
 - Library search now refreshes after autosave, updating matches and their jump locations while keeping existing results visible during the refresh.
 - Fix an issue where opening a link highlighted by an in-buffer search could open a truncated URL.
+- Fix so that open buffers in a directory are updated right away when their file is changed outside of Heynote, and not only when the window gets focus.
 
 ## 2.9.1
 
