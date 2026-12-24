@@ -147,15 +147,78 @@ export async function pasteAsTextCommand(view) {
 /**
  * CodeMirror command that pastes the clipboard content into the editor
  */
+/**
+ * Insert an image blob into the editor at the current selection.
+ * Returns true if the image was saved and inserted.
+ */
+async function insertImage(view, blob) {
+    // get image dimensions
+    const img = new Image()
+    const url = URL.createObjectURL(blob)
+    try {
+        await new Promise((resolve, reject) => {
+            img.onload = () => resolve()
+            img.onerror = reject
+            img.src = url
+        })
+    } finally {
+        URL.revokeObjectURL(url)
+    }
+    const width = img.naturalWidth
+    const height = img.naturalHeight
+    if (!width || !height) {
+        return false
+    }
+    const aspect = width / height
+
+    const filename = await window.heynote.buffer.saveImage({
+        data: new Uint8Array(await blob.arrayBuffer()),
+        mime: blob.type,
+    })
+    if (!filename) {
+        return false
+    }
+
+    const image = {
+        id: crypto.randomUUID(),
+        file: "heynote-file://image/" + encodeURIComponent(filename),
+        width: width,
+        height: height,
+    }
+    if ((height / window.devicePixelRatio) > 200) {
+        image.displayHeight = 200
+        image.displayWidth = 200 * aspect
+    }
+
+    const imageTag = createImageTag(image)
+
+    // Use the current editor state here rather than the state captured before the awaits
+    // above. Reading the clipboard can take a while (e.g. while the OS asks the user for
+    // permission), and any editor state change in the meantime would make a transaction
+    // based on the old state throw.
+    const insertAt = view.state.selection.main
+    view.dispatch(view.state.update({
+        changes: {
+            from: insertAt.from,
+            to: insertAt.to,
+            insert: imageTag,
+        },
+        selection: EditorSelection.cursor(insertAt.from + imageTag.length),
+    }, {
+        scrollIntoView: true,
+        userEvent: "input",
+    }))
+    return true
+}
+
+/**
+ * CodeMirror command that pastes the clipboard content into the editor
+ */
 export async function pasteCommand(/** @type {EditorView} */view) {
-    const { dispatch, state } = view
-
-
     const items = await navigator.clipboard.read()
     const canSaveImages = typeof window?.heynote?.buffer?.saveImage === "function"
 
     for (const item of items) {
-        //console.log("item:", item, item.types)
         if (item.types.includes("web text/heynote")) {
             const blob = await item.getType("web text/heynote")
             doPaste(view, unserializeFromHeynote(await blob.text()))
@@ -167,72 +230,34 @@ export async function pasteCommand(/** @type {EditorView} */view) {
 
         } else {
             for (const itemType of item.types) {
-                //console.log(itemType, ":", await item.getType(itemType))
                 // handle images data
                 if (IMAGE_MIME_TYPES.includes(itemType)) {
                     if (!canSaveImages) {
                         continue
                     }
                     const blob = await item.getType(itemType)
-                    //console.log("image data:", blob.arrayBuffer())
-
-                    // get image dimensions
-                    const img = new Image();
-                    const url = URL.createObjectURL(blob);
-                    await new Promise((resolve, reject) => {
-                        img.onload = () => resolve();
-                        img.onerror = reject;
-                        img.src = url;
-                    });
-                    URL.revokeObjectURL(url);
-                    let width = img.naturalWidth
-                    let height = img.naturalHeight
-                    const aspect = width / height
-
-                    const filename = await window.heynote.buffer.saveImage({
-                        data: new Uint8Array(await blob.arrayBuffer()),
-                        mime: blob.type,
-                    })
-                    //console.log("saved:", filename)
-
-                    if (filename) {
-                        const image = {
-                            id: crypto.randomUUID(),
-                            file: "heynote-file://image/" + encodeURIComponent(filename),
-                            width: width,
-                            height: height,
-                        }
-                        if ((height / window.devicePixelRatio) > 200) {
-                            image.displayHeight = 200
-                            image.displayWidth = 200 * aspect
-                        }
-
-                        let imageTag = createImageTag(image)
-
-                        // if we're not on an empty line, insert on a new line after the current
-                        let insertAt = state.selection.main
-                        //const line = state.doc.lineAt(state.selection.main.head)
-                        //if (line.to > line.from) {
-                        //    imageTag = "\n" + imageTag
-                        //    insertAt = {from:line.to, to: line.to}
-                        //}
-
-                        dispatch(state.update({
-                            changes: {
-                                from: insertAt.from,
-                                to: insertAt.to,
-                                insert: imageTag,
-                            },
-                            selection: EditorSelection.cursor(insertAt.from + imageTag.length),
-                        }, {
-                            scrollIntoView: true,
-                            userEvent: "input",
-                        }))
-
+                    if (await insertImage(view, blob)) {
                         return
                     }
                 }
             }
+        }
+    }
+
+    // navigator.clipboard.read() returns an item with no types when the clipboard also
+    // contains a file URL (e.g. an image file copied in Finder on macOS). Fall back to
+    // Electron's native clipboard API in that case.
+    if (canSaveImages && typeof window?.heynote?.clipboard?.readImage === "function") {
+        try {
+            const image = await window.heynote.clipboard.readImage()
+            if (image?.data) {
+                const blob = new Blob([image.data], { type: image.mime || "image/png" })
+                if (await insertImage(view, blob)) {
+                    return
+                }
+            }
+        } catch (error) {
+            console.error("Failed to read image from clipboard", error)
         }
     }
 

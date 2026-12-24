@@ -148,3 +148,82 @@ test("copy shortcut copies image data when cursor is after image", async () => {
         return await heynotePage.page.evaluate(() => window.__clipboardWriteTypes);
     }).toContain("image/png");
 });
+
+test("pastes image at current cursor when editor state changes while clipboard is read", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "navigator.clipboard mock requires Chromium")
+
+    const content = `
+∞∞∞text
+hello`
+    await heynotePage.setContent(content)
+
+    await page.evaluate(async () => {
+        const canvas = document.createElement("canvas")
+        canvas.width = 10
+        canvas.height = 10
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"))
+
+        let resolveClipboard
+        const clipboardPromise = new Promise((resolve) => {
+            resolveClipboard = resolve
+        })
+        navigator.clipboard.read = () => clipboardPromise
+        navigator.clipboard.readText = async () => ""
+        window.heynote.buffer.saveImage = async () => "test.png"
+        window.__resolveClipboard = () => resolveClipboard([new ClipboardItem({ "image/png": blob })])
+    })
+
+    const helloStart = content.indexOf("hello")
+    await heynotePage.setCursorPosition(content.length)
+    await page.evaluate(() => window._heynote_editor.executeCommand("paste"))
+
+    // Simulate the editor state changing (e.g. focus loss) while the clipboard read is pending
+    await heynotePage.setCursorPosition(helloStart)
+    await page.evaluate(() => window.__resolveClipboard())
+
+    await expect.poll(async () => parseImagesFromString(await heynotePage.getContent())).toHaveLength(1)
+    const images = parseImagesFromString(await heynotePage.getContent())
+    expect(images[0].file).toBe("heynote-file://image/test.png")
+
+    const blockContent = await heynotePage.getBlockContent(0)
+    expect(blockContent.startsWith("<∞img;")).toBe(true)
+    expect(blockContent.endsWith("hello")).toBe(true)
+})
+
+test("falls back to native clipboard image when clipboard items have no types", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "navigator.clipboard mock requires Chromium")
+
+    await heynotePage.setContent(`
+∞∞∞text
+`)
+
+    await page.evaluate(async () => {
+        const canvas = document.createElement("canvas")
+        canvas.width = 10
+        canvas.height = 10
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"))
+
+        navigator.clipboard.read = async () => [{ types: [] }]
+        navigator.clipboard.readText = async () => ""
+        window.__saveImageCalls = 0
+        window.heynote.buffer.saveImage = async () => {
+            window.__saveImageCalls++
+            return "fallback.png"
+        }
+        window.heynote.clipboard = {
+            async readImage() {
+                return {
+                    data: new Uint8Array(await blob.arrayBuffer()),
+                    mime: "image/png",
+                }
+            },
+        }
+    })
+
+    await page.evaluate(() => window._heynote_editor.executeCommand("paste"))
+
+    await expect.poll(async () => parseImagesFromString(await heynotePage.getContent())).toHaveLength(1)
+    const images = parseImagesFromString(await heynotePage.getContent())
+    expect(images[0].file).toBe("heynote-file://image/fallback.png")
+    expect(await page.evaluate(() => window.__saveImageCalls)).toBe(1)
+})

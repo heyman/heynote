@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Tray, shell, ipcMain, Menu, nativeTheme, globalShortcut, nativeImage, screen } from 'electron'
+import { app, BrowserWindow, Tray, shell, ipcMain, Menu, nativeTheme, globalShortcut, nativeImage, screen, clipboard } from 'electron'
 import { release } from 'node:os'
 import { join } from 'node:path'
 import fs from "fs"
@@ -530,6 +530,22 @@ app.on('activate', () => {
         showWindow()
     } else {
         createWindow()
+    }
+})
+
+ipcMain.handle("clipboard:readImage", () => {
+    try {
+        const image = clipboard.readImage()
+        if (image.isEmpty()) {
+            return null
+        }
+        return {
+            data: image.toPNG(),
+            mime: "image/png",
+        }
+    } catch (error) {
+        console.error("clipboard:readImage failed", error)
+        return null
     }
 })
 

@@ -63,6 +63,12 @@ contextBridge.exposeInMainWorld("heynote", {
         }
     },
 
+    clipboard: {
+        async readImage() {
+            return await ipcRenderer.invoke("clipboard:readImage")
+        },
+    },
+
     buffer: {
         async exists(path) {
             return await ipcRenderer.invoke("buffer:exists", path)
