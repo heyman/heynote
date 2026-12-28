@@ -28,6 +28,8 @@ export const useSearchStore = defineStore("search", {
             wholeWord: librarySearchSettings.wholeWord === true,
             regexp: librarySearchSettings.regexp === true,
             searching: false,
+            refreshedResults: null,
+            refreshPending: false,
             error: null,
             searchId: 0,
             listenersInitialized: false,
@@ -44,25 +46,16 @@ export const useSearchStore = defineStore("search", {
             }
             this.listenersInitialized = true
             window.heynote.mainProcess.on(LIBRARY_SEARCH_MATCH, (event, match) => {
-                if (match.searchId !== this.searchId) {
+                if (!this.searching || match.searchId !== this.searchId) {
                     return
                 }
                 this.queueMatch(match)
             })
             window.heynote.mainProcess.on(LIBRARY_SEARCH_DONE, (event, payload) => {
-                if (payload.searchId !== this.searchId) {
-                    return
-                }
-                this.flushPendingMatches()
-                this.searching = false
+                this.finishSearch(payload.searchId, { cancelled: payload.cancelled })
             })
             window.heynote.mainProcess.on(LIBRARY_SEARCH_ERROR, (event, payload) => {
-                if (payload.searchId !== this.searchId) {
-                    return
-                }
-                this.flushPendingMatches()
-                this.searching = false
-                this.error = payload.message || "Search failed"
+                this.finishSearch(payload.searchId, { error: payload.message || "Search failed" })
             })
         },
 
@@ -80,7 +73,7 @@ export const useSearchStore = defineStore("search", {
             })
         },
 
-        // Move queued matches into the rendered result tree, ignoring stale
+        // Move queued matches into the active search's result tree, ignoring stale
         // matches from searches that have since been cancelled or replaced.
         flushPendingMatches() {
             if (this.pendingMatches.length === 0) {
@@ -99,16 +92,17 @@ export const useSearchStore = defineStore("search", {
         // Insert one match into the grouped result structure used by the tree UI.
         // Each buffer gets one top-level result item containing all its row matches.
         addMatch(match) {
+            const results = this.refreshedResults ?? this.results
             let resultIndex = this.resultBufferIndex[match.buffer]
             if (resultIndex === undefined) {
-                resultIndex = this.results.length
+                resultIndex = results.length
                 this.resultBufferIndex[match.buffer] = resultIndex
-                this.results.push({
+                results.push({
                     buffer: match.buffer,
                     matches: [],
                 })
             }
-            this.results[resultIndex].matches.push({
+            results[resultIndex].matches.push({
                 line: match.line,
                 displayLine: match.displayLine,
                 lineNumber: match.lineNumber,
@@ -138,14 +132,32 @@ export const useSearchStore = defineStore("search", {
         },
 
         search(query) {
-            this.initializeSearchListeners()
             this.query = query
-            this.searchId++
             this.results = []
-            this.resultBufferIndex = {}
-            this.pendingMatches = []
             this.selectedResultRow = null
             this.error = null
+            this.refreshPending = false
+            this.startSearch()
+        },
+
+        refresh() {
+            if (!isLibrarySearchQueryLongEnough(this.query)) {
+                return
+            }
+            if (this.searching) {
+                this.refreshPending = true
+                return
+            }
+            this.startSearch(true)
+        },
+
+        async startSearch(refreshing = false) {
+            this.initializeSearchListeners()
+            const searchId = ++this.searchId
+            const query = this.query
+            this.resultBufferIndex = {}
+            this.pendingMatches = []
+            this.refreshedResults = refreshing ? [] : null
 
             if (!isLibrarySearchQueryLongEnough(query)) {
                 this.searching = false
@@ -153,27 +165,69 @@ export const useSearchStore = defineStore("search", {
                 return
             }
 
-            const searchId = this.searchId
             this.searching = true
-            Promise.resolve(window.heynote.mainProcess.invoke(LIBRARY_SEARCH_START, {
-                searchId,
-                query,
-                caseSensitive: this.caseSensitive,
-                wholeWord: this.wholeWord,
-                regexp: this.regexp,
-            })).catch((error) => {
-                if (searchId !== this.searchId) {
-                    return
-                }
-                this.searching = false
-                this.error = error.message || "Search failed"
-            })
+            try {
+                await window.heynote.mainProcess.invoke(LIBRARY_SEARCH_START, {
+                    searchId,
+                    query,
+                    caseSensitive: this.caseSensitive,
+                    wholeWord: this.wholeWord,
+                    regexp: this.regexp,
+                })
+            } catch (error) {
+                this.finishSearch(searchId, { error: error.message || "Search failed" })
+            }
+        },
+
+        finishSearch(searchId, { cancelled = false, error = null } = {}) {
+            if (!this.searching || searchId !== this.searchId) {
+                return
+            }
+            this.flushPendingMatches()
+            if (this.refreshedResults !== null && !error && !cancelled) {
+                this.results = this.refreshedResults
+                this.restoreResultSelection()
+            }
+            this.refreshedResults = null
+            this.searching = false
+            this.error = error
+
+            const refreshAgain = this.refreshPending && !cancelled
+            this.refreshPending = false
+            if (refreshAgain) {
+                this.refresh()
+            }
+        },
+
+        restoreResultSelection() {
+            const selected = this.selectedResultRow
+            if (!selected) {
+                return
+            }
+            const result = this.results[this.resultBufferIndex[selected.buffer]]
+            if (!result) {
+                this.selectedResultRow = null
+                return
+            }
+            if (selected.type === "buffer") {
+                return
+            }
+
+            const matchingLines = result.matches.filter(match => match.line === selected.line)
+            const match = matchingLines.find(match => match.lineNumber === selected.lineNumber) ??
+                (matchingLines.length === 1 ? matchingLines[0] : null)
+            this.selectedResultRow = match ? {
+                ...selected,
+                lineNumber: match.lineNumber,
+            } : null
         },
 
         cancelActiveSearch() {
             this.searchId++
             this.searching = false
             this.pendingMatches = []
+            this.refreshedResults = null
+            this.refreshPending = false
             this.selectedResultRow = null
             Promise.resolve(window.heynote.mainProcess.invoke(LIBRARY_SEARCH_CANCEL)).catch(() => {})
         },

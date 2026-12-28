@@ -179,9 +179,13 @@ export class HeynoteEditor {
         if (content === this.diskContent) {
             return
         }
+        const textChanged = this.note.content !== NoteFormat.load(this.diskContent).content
         //console.log("saving:", this.path)
         this.diskContent = content
         await window.heynote.buffer.save(this.path, content)
+        if (textChanged) {
+            this.notesStore.bufferContentSaveId++
+        }
     }
 
     getContent() {

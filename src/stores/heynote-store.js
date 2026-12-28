@@ -30,6 +30,7 @@ export const useHeynoteStore = defineStore("heynote", {
         currentSelectionSize: null,
         currentCreatedTime: null,
         libraryId: 0,
+        bufferContentSaveId: 0,
         createBufferParams: {
             mode: "new",
             nameSuggestion: "",

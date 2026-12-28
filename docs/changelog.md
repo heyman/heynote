@@ -2,6 +2,11 @@
 
 Here are the most notable changes in each release. For a more detailed list of changes, see the [Github Releases page](https://github.com/heyman/heynote/releases).
 
+## Unreleased
+
+- Library search now refreshes after autosave, updating matches and their jump locations while keeping existing results visible during the refresh.
+- Fix an issue where opening a link highlighted by an in-buffer search could open a truncated URL.
+
 ## 2.9.1
 
 - Fix issue with the Heynote window ending up on a screen that has been disconnected
