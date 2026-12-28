@@ -1,0 +1,35 @@
+diff --git a/node_modules/@replit/codemirror-vim/dist/index.js b/node_modules/@replit/codemirror-vim/dist/index.js
+index 4d0faa1..d78f9d8 100644
+--- a/node_modules/@replit/codemirror-vim/dist/index.js
++++ b/node_modules/@replit/codemirror-vim/dist/index.js
+@@ -2386,10 +2386,13 @@ function initVim(CM) {
+       }
+       return best;
+     },
+-    moveByCharacters: function(_cm, head, motionArgs) {
++    moveByCharacters: function(_cm, head, motionArgs, vim) {
+       var cur = head;
+       var repeat = motionArgs.repeat;
+       var ch = motionArgs.forward ? cur.ch + repeat : cur.ch - repeat;
++      // Heynote: in Visual mode, stop on the last character like Vim does. CodeMirror can't show the line break as
++      // selected, so a step onto it is invisible and the next move back looks like it does nothing.
++      if (vim.visualMode && motionArgs.forward) ch = Math.min(ch, Math.max(0, lineLength(_cm, cur.line) - 1));
+       return new Pos(cur.line, ch);
+     },
+     moveByLines: function(cm, head, motionArgs, vim) {
+@@ -6856,6 +6859,15 @@ function initVim(CM) {
+       updateMark(cm, vim, '<', cursorMin(head, anchor));
+       updateMark(cm, vim, '>', cursorMax(head, anchor));
+     } else if (!vim.insertMode) {
++      // Heynote: a click past the end of a line puts the cursor on the last character, as Vim does. This runs
++      // inside a CodeMirror update, which can't dispatch, so the cursor moves right after it.
++      queueMicrotask(function() {
++        if (vim.insertMode || vim.visualMode) return;
++        var cur = cm.getCursor();
++        var clipped = clipCursorToContent(cm, cur);
++        // Offsets, not positions: on an empty line the clipped ch is -1, the same place as 0
++        if (cm.indexFromPos(clipped) != cm.indexFromPos(cur)) cm.setCursor(clipped);
++      });
+       // Reset lastHPos if selection was modified by something outside of vim mode e.g. by mouse.
+       vim.lastHPos = cm.getCursor().ch;
+     }
