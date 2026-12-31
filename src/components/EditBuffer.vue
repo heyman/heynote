@@ -147,7 +147,7 @@
                         // file name is ok if it's the current note, or if it doesn't exist
                         break
                     }
-                    slug = filenameSlug(this.name + "-" + i)
+                    slug = filenameSlug(this.name, "-" + i)
                 }
                 if (path !== this.currentBufferPath && this.buffers[path]) {
                     console.error("Failed to edit note, path already exists", path)
