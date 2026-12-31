@@ -125,6 +125,50 @@ Block C`)
 `))
 })
 
+test("create and rename buffers with names that can't be converted to ascii", async ({page}) => {
+    const bufferNames = async () => {
+        const buffers = await heynotePage.getStoredBufferList()
+        return Object.fromEntries(Object.entries(buffers).map(([path, metadata]) => [path, metadata?.name]))
+    }
+    const nameInput = page.locator("input[placeholder='Name']")
+
+    for (const name of ["가나다", "아이디어", "ひらがな"]) {
+        await page.locator("body").press(heynotePage.agnosticKey("Mod+N"))
+        await nameInput.fill(name)
+        await nameInput.press("Enter")
+        await expect(nameInput).toHaveCount(0)
+        await expect(page.locator(".status .note")).toContainText(name)
+    }
+    await expect.poll(bufferNames).toMatchObject({
+        "untitled.txt": "가나다",
+        "untitled-0.txt": "아이디어",
+        "untitled-1.txt": "ひらがな",
+    })
+
+    const rename = async (name) => {
+        await page.evaluate(() => {
+            const store = window._heynote_editor.notesStore
+            store.editBufferMetadata(store.currentBufferPath)
+        })
+        await nameInput.fill(name)
+        await nameInput.press("Enter")
+        await expect(nameInput).toHaveCount(0)
+        await expect(page.locator(".status .note")).toContainText(name)
+    }
+
+    // the file keeps its name when the new name also needs the placeholder
+    await rename("메모")
+    await expect.poll(bufferNames).toMatchObject({"untitled-1.txt": "메모"})
+
+    await rename("Notes")
+    await expect.poll(bufferNames).toMatchObject({"notes.txt": "Notes"})
+    expect(await bufferNames()).not.toHaveProperty("untitled-1.txt")
+
+    await rename("메모")
+    await expect.poll(bufferNames).toMatchObject({"untitled-1.txt": "메모"})
+    expect(await bufferNames()).not.toHaveProperty("notes.txt")
+})
+
 test("folder selector hides dot-prefixed folders", async ({ page }) => {
     await page.evaluate(async () => {
         await window.heynote.buffer.createDirectory(".secret")

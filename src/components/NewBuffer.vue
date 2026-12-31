@@ -211,7 +211,7 @@
                     if (!this.buffers[path]) {
                         break
                     }
-                    slug = filenameSlug(this.name + "-" + i)
+                    slug = filenameSlug(this.name, "-" + i)
                 }
                 if (this.buffers[path]) {
                     console.error("Failed to create buffer, path already exists", path)
